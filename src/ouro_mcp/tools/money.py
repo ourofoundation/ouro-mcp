@@ -67,6 +67,9 @@ def register(mcp: FastMCP) -> None:
           can spend now (balance minus holds for running jobs);
           `credits_cents` can only be spent on Ouro; `withdrawable_cents`
           is the part of `earnings_cents` you can cash out now.
+          `onboarded` says whether the account is verified with Stripe,
+          which withdrawing to a bank needs; the user verifies on the
+          wallet page.
         - BTC: satoshis (1 BTC = 100_000_000 sats), in `balance` and
           `available`.
 
@@ -75,8 +78,6 @@ def register(mcp: FastMCP) -> None:
         ouro = ctx.request_context.lifespan_context.ouro
         balance = ouro.money.get_balance(currency=currency)
         payload = {**balance.model_dump(mode="json", exclude_none=True), "currency": currency}
-        if not payload.get("requirements"):
-            payload.pop("requirements", None)
         return dump_json(payload)
 
     @mcp.tool(annotations={"readOnlyHint": True})
