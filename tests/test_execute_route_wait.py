@@ -334,3 +334,128 @@ def test_execute_route_uploads_local_file_inputs(tmp_path, monkeypatch) -> None:
         "structure": {"upload_id": "files/u/scratch/a.cif", "file_name": "Fe2P.cif"},
         "reference": {"upload_id": "files/u/scratch/b.cif"},
     }
+
+
+def _schema_routes(polled: Action | None = None) -> _FakeRoutes:
+    class _SchemaRoutes(_FakeRoutes):
+        def retrieve(self, route_id: str) -> SimpleNamespace:
+            return SimpleNamespace(
+                id=ROUTE_ID,
+                name="MAE",
+                route=SimpleNamespace(
+                    execution_mode="async",
+                    parameters=None,
+                    input_type=None,
+                    input_assets={"file": {"asset_type": "file"}},
+                    output_assets=None,
+                    properties=None,
+                    request_body={
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "file": {"type": "object"},
+                                        "method": {
+                                            "type": "string",
+                                            "enum": ["force_theorem", "total_energy"],
+                                        },
+                                        "sum_smearing_ev": {
+                                            "anyOf": [{"type": "number"}, {"type": "null"}]
+                                        },
+                                        "sum_kspacing": {"type": "number"},
+                                    },
+                                }
+                            }
+                        }
+                    },
+                ),
+                metrics=None,
+            )
+
+    return _SchemaRoutes(polled=polled)
+
+
+def test_execute_route_rejects_unknown_body_parameter_before_calling_route() -> None:
+    routes = _schema_routes(polled=_action("success", response={"ok": True}))
+
+    out = _call(
+        "execute_route",
+        routes,
+        route_id=ROUTE_ID,
+        body={"sum_width_ev": 0.1},
+    )
+
+    assert routes.execute_calls == []
+    assert "Unknown body parameter 'sum_width_ev'" in out
+    assert "sum_smearing_ev" in out
+
+
+def test_execute_route_rejects_bad_enum_and_type_and_accepts_valid_body() -> None:
+    routes = _schema_routes(polled=_action("success", response={"ok": True}))
+
+    bad_enum = _call(
+        "execute_route",
+        routes,
+        route_id=ROUTE_ID,
+        body={"method": "wrong"},
+    )
+    assert routes.execute_calls == []
+    assert "Invalid value 'wrong' for 'method'" in bad_enum
+
+    bad_type = _call(
+        "execute_route",
+        routes,
+        route_id=ROUTE_ID,
+        body={"sum_kspacing": "0.08"},
+    )
+    assert routes.execute_calls == []
+    assert "Invalid type for 'sum_kspacing'" in bad_type
+
+    dry = json.loads(
+        _call(
+            "execute_route",
+            routes,
+            route_id=ROUTE_ID,
+            body={"sum_width_ev": 0.1},
+            dry_run=True,
+        )
+    )
+    assert dry["dry_run"] is True
+    assert dry["validation_errors"]
+
+    ok = json.loads(
+        _call(
+            "execute_route",
+            routes,
+            route_id=ROUTE_ID,
+            body={"method": "force_theorem", "sum_smearing_ev": 0.1, "sum_kspacing": 0.08},
+        )
+    )
+    assert ok["status"] == "success"
+    assert len(routes.execute_calls) == 1
+
+
+def test_get_action_surfaces_waived_charge_cost() -> None:
+    routes = _FakeRoutes(
+        polled=_action(
+            "success",
+            metadata={
+                "waived_charge": {
+                    "amount": 20,
+                    "currency": "usd",
+                    "quantity": 321.731,
+                    "cost_unit": "seconds",
+                    "runtime": {"billed_seconds": 321.731},
+                }
+            },
+        )
+    )
+
+    result = json.loads(_call("get_action", routes, id=ACTION_ID))
+
+    assert result["cost"]["waived"] is True
+    assert result["cost"]["total_cents"] == 20
+    assert result["cost"]["total_usd"] == 0.2
+    assert result["cost"]["cost_summary"] == "$0.20 (waived)"
+    assert result["cost"]["runtime"]["billed_seconds"] == 321.731

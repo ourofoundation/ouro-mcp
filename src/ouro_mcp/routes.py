@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import json
 import re
 from copy import deepcopy
@@ -294,3 +295,130 @@ def route_request_body_without_input_assets(route: Any) -> Any:
         schema["required"] = [key for key in required if key not in handled_keys]
 
     return cleaned
+
+
+def _schema_allowed_types_and_enums(
+    prop_schema: dict[str, Any],
+) -> tuple[set[str], list[Any] | None]:
+    """Collect allowed JSON Schema types and enum values across anyOf/oneOf."""
+    types: set[str] = set()
+    enums: list[Any] = []
+    has_enum = False
+
+    def _visit(node: Any) -> None:
+        nonlocal has_enum
+        if not isinstance(node, dict):
+            return
+        if "type" in node:
+            node_type = node["type"]
+            if isinstance(node_type, str):
+                types.add(node_type)
+            elif isinstance(node_type, list):
+                types.update(t for t in node_type if isinstance(t, str))
+        if node.get("nullable") is True:
+            types.add("null")
+        if isinstance(node.get("enum"), list):
+            has_enum = True
+            enums.extend(node["enum"])
+        for branch_key in ("anyOf", "oneOf"):
+            branches = node.get(branch_key)
+            if isinstance(branches, list):
+                for branch in branches:
+                    _visit(branch)
+
+    _visit(prop_schema)
+    return types, (enums if has_enum else None)
+
+
+def _matches_json_type(value: Any, json_type: str) -> bool:
+    if json_type == "null":
+        return value is None
+    if json_type == "boolean":
+        return isinstance(value, bool)
+    if json_type == "integer":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if json_type == "number":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    if json_type == "string":
+        return isinstance(value, str)
+    if json_type == "array":
+        return isinstance(value, list)
+    if json_type == "object":
+        return isinstance(value, dict)
+    return True
+
+
+def validate_route_body(route: Any, body: dict[str, Any] | None) -> list[str]:
+    """Validate ``body`` keys and primitive types against a route's OpenAPI schema.
+
+    Catches parameter typos (e.g. ``sum_width_ev`` instead of ``sum_smearing_ev``),
+    invalid enum values, and type mismatches before a route executes or bills.
+    Returns a list of human-readable error strings (empty when valid or when
+    the route declares no object property schema).
+    """
+    if not isinstance(body, dict) or not body:
+        return []
+    cleaned = route_request_body_without_input_assets(route)
+    if not isinstance(cleaned, dict):
+        return []
+    schema = request_body_json_schema(cleaned)
+    if not isinstance(schema, dict):
+        return []
+
+    properties = schema.get("properties")
+    if not isinstance(properties, dict) or not properties:
+        return []
+
+    handled_input_keys = set((route_input_assets_summary(route) or {}).keys())
+    input_type = getv(route, "input_type")
+    if input_type:
+        handled_input_keys.add(str(input_type))
+
+    allow_extra = schema.get("additionalProperties") is True or isinstance(
+        schema.get("additionalProperties"), dict
+    )
+    errors: list[str] = []
+
+    for key, value in body.items():
+        if key not in properties:
+            if key in handled_input_keys:
+                errors.append(
+                    f"'{key}' is a declared input asset; pass it in input_assets instead of body."
+                )
+            elif not allow_extra:
+                matches = difflib.get_close_matches(
+                    key, list(properties.keys()), n=1, cutoff=0.6
+                )
+                hint = f" (did you mean '{matches[0]}'?)" if matches else ""
+                valid = ", ".join(sorted(properties))
+                errors.append(
+                    f"Unknown body parameter '{key}'{hint}. Valid parameters: {valid}."
+                )
+            continue
+
+        prop_schema = properties[key]
+        if not isinstance(prop_schema, dict):
+            continue
+
+        allowed_types, allowed_enum = _schema_allowed_types_and_enums(prop_schema)
+        if value is None:
+            if allowed_types and "null" not in allowed_types:
+                errors.append(f"Parameter '{key}' cannot be null.")
+            continue
+
+        if allowed_enum is not None and value not in allowed_enum:
+            errors.append(
+                f"Invalid value {value!r} for '{key}'. Expected one of: {allowed_enum}."
+            )
+            continue
+
+        non_null_types = allowed_types - {"null"}
+        if non_null_types and not any(
+            _matches_json_type(value, t) for t in non_null_types
+        ):
+            expected = " or ".join(sorted(non_null_types))
+            errors.append(
+                f"Invalid type for '{key}': got {type(value).__name__}, expected {expected}."
+            )
+
+    return errors

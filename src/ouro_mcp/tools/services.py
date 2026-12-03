@@ -54,6 +54,7 @@ from ouro_mcp.routes import (
     route_output_assets_for_body,
     route_properties_for_body,
     route_request_body_without_input_assets,
+    validate_route_body,
 )
 from ouro_mcp.uploads import resolve_local_path
 from ouro_mcp.summaries import (
@@ -285,6 +286,7 @@ def _format_route_cost_preview(
 def _format_action_cost(
     usage_record: Any = None,
     btc_charges: Any = None,
+    metadata: Any = None,
 ) -> Optional[dict[str, Any]]:
     """Build a `cost` block for an action.
 
@@ -296,6 +298,10 @@ def _format_action_cost(
     transfer settled atomically per call). RLS filters to the rows visible
     to the caller — usually one of `route_usage` (buyer) or `route_revenue`
     (creator).
+
+    Free runs of paid routes (e.g. creator/org-owned routes): data comes from
+    `metadata["waived_charge"]`, reporting what the run would have cost with
+    `waived: True`.
 
     Returns None for free routes or when RLS hides every billing row from
     the caller. Always emits a human-readable `cost_summary` so agents that
@@ -322,36 +328,56 @@ def _format_action_cost(
     if not isinstance(charges, list):
         charges = [charges]
     charges = [as_dict(c) for c in charges if c is not None]
-    if not charges:
-        return None
+    if charges:
+        # Prefer the buyer's route_usage row (the actual cost). Fall back to
+        # route_revenue for creator viewers who can only see their own row via RLS.
+        usage = next(
+            (c for c in charges if c.get("type") == "route_usage"),
+            None,
+        )
+        revenue = next(
+            (c for c in charges if c.get("type") == "route_revenue"),
+            None,
+        )
+        primary = usage or revenue
+        if primary:
+            raw_value = primary.get("value")
+            sats = abs(int(raw_value)) if raw_value is not None else None
+            cost = {
+                "currency": "btc",
+                "value_sats": sats,
+                "status": primary.get("status"),
+                "perspective": "buyer" if usage else "creator",
+                "transfer_id": (primary.get("metadata") or {}).get("transfer_id"),
+            }
+            if sats is not None:
+                suffix = " charged" if usage else " earned"
+                cost["cost_summary"] = f"{sats:,} sats" + suffix
+            return {k: v for k, v in cost.items() if v is not None}
 
-    # Prefer the buyer's route_usage row (the actual cost). Fall back to
-    # route_revenue for creator viewers who can only see their own row via RLS.
-    usage = next(
-        (c for c in charges if c.get("type") == "route_usage"),
-        None,
-    )
-    revenue = next(
-        (c for c in charges if c.get("type") == "route_revenue"),
-        None,
-    )
-    primary = usage or revenue
-    if not primary:
-        return None
+    meta = as_dict(metadata)
+    waived = as_dict(meta.get("waived_charge")) if meta else None
+    if waived:
+        currency = waived.get("currency")
+        amount = waived.get("amount")
+        cost = {
+            "currency": currency,
+            "quantity": waived.get("quantity"),
+            "cost_unit": waived.get("cost_unit"),
+            "runtime": waived.get("runtime"),
+            "waived": True,
+        }
+        if currency == "usd" and amount is not None:
+            cost["total_cents"] = amount
+            cost["total_usd"] = round(amount / 100, 4)
+            cost["cost_summary"] = f"${amount / 100:.2f} (waived)"
+        elif currency == "btc" and amount is not None:
+            sats = abs(int(amount))
+            cost["value_sats"] = sats
+            cost["cost_summary"] = f"{sats:,} sats (waived)"
+        return {k: v for k, v in cost.items() if v is not None}
 
-    raw_value = primary.get("value")
-    sats = abs(int(raw_value)) if raw_value is not None else None
-    cost = {
-        "currency": "btc",
-        "value_sats": sats,
-        "status": primary.get("status"),
-        "perspective": "buyer" if usage else "creator",
-        "transfer_id": (primary.get("metadata") or {}).get("transfer_id"),
-    }
-    if sats is not None:
-        suffix = " charged" if usage else " earned"
-        cost["cost_summary"] = f"{sats:,} sats" + suffix
-    return {k: v for k, v in cost.items() if v is not None}
+    return None
 
 
 def _format_action_result(
@@ -425,6 +451,7 @@ def _format_action_result(
     cost = _format_action_cost(
         usage_record=getattr(action, "usage_record", None),
         btc_charges=getattr(action, "btc_charges", None),
+        metadata=getattr(action, "metadata", None),
     )
     if cost:
         result["cost"] = cost
@@ -618,6 +645,7 @@ def format_action_summary(
     cost = _format_action_cost(
         usage_record=action.get("usage_record"),
         btc_charges=action.get("btc_charges"),
+        metadata=action.get("metadata"),
     )
     if cost:
         result["cost"] = cost
@@ -1334,6 +1362,7 @@ def register(mcp: FastMCP) -> None:
         )
 
         body_dict, query_dict, params_dict, input_assets_dict = body, query, params, input_assets
+        body_errors = validate_route_body(route.route, body_dict) if route.route else []
 
         if dry_run:
             dry_run_payload: dict[str, Any] = {
@@ -1363,10 +1392,18 @@ def register(mcp: FastMCP) -> None:
                     else None
                 ),
             }
+            if body_errors:
+                dry_run_payload["validation_errors"] = body_errors
             cost_preview = _format_route_cost_preview(route, currency)
             if cost_preview:
                 dry_run_payload["cost_preview"] = cost_preview
             return dump_json(dry_run_payload)
+
+        if body_errors:
+            raise ValueError(
+                f"Invalid request body for route {route.name or route.id}: "
+                + " ".join(body_errors)
+            )
 
         input_assets_dict = _upload_local_file_inputs(ouro, input_assets_dict)
         start = time.time()

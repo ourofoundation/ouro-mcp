@@ -790,7 +790,7 @@ wheels = [
 
 [[package]]
 name = "ouro-mcp"
-version = "0.37.4"
+version = "0.37.5"
 source = { editable = "." }
 dependencies = [
     { name = "mcp" },
