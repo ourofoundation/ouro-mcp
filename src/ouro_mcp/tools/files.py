@@ -58,6 +58,13 @@ def _resolve_file_input(
     `ouro.files.update()` (keys: `file_path`, `upload_id`, *or*
     `file_content` + `file_name`).
     """
+    # Blank strings count as left out: weaker models fill every optional
+    # param, sending "" for the sources they don't mean to use.
+    file_path = file_path if file_path and file_path.strip() else None
+    file_content_base64 = file_content_base64 or None
+    file_content_text = file_content_text or None
+    upload_id = upload_id if upload_id and upload_id.strip() else None
+
     sources = [
         ("file_path", file_path is not None),
         ("file_content_base64", file_content_base64 is not None),
@@ -221,16 +228,20 @@ def register(mcp: FastMCP) -> None:
     ) -> str:
         """Upload a file as an asset on Ouro.
 
-        Provide the file via **one** of:
-        - file_path — relative paths are resolved from WORKSPACE_ROOT.
+        Give the file with exactly **one** of these and leave the others out
+        (don't send them empty):
+        - file_path — a file already on disk, e.g. one you wrote with run_python.
+          Relative paths resolve from WORKSPACE_ROOT. Use it whenever the file
+          is in your workspace, whatever its type or size.
+        - file_content_text — inline text (CIF, JSON, CSV, SVG, etc.).
         - file_content_base64 — inline bytes (e.g. remote clients).
-        - file_content_text — inline text (CIF, JSON, CSV, etc.).
         - upload_id — bytes already uploaded with create_upload_url. Use it
-          for images, PDFs, archives and anything large.
+          for images, PDFs, archives and anything large not in your workspace.
 
-        When using file_content_base64 or file_content_text, also pass
-        file_name with the original filename and extension so MIME type
-        can be detected.
+        With file_content_text or file_content_base64, also pass file_name
+        with the original filename and extension so the MIME type can be
+        detected. Only name is required; leave pricing, license and
+        attribution out unless you mean to set them.
         """
         ouro = ctx.request_context.lifespan_context.ouro
         org_id, team_id = resolve_location(ouro, org_id, team_id)

@@ -30,8 +30,14 @@ LOCAL_PATH_PARAMS: dict[str, str] = {
 # here and in tests instead of leaving a stale mention.
 _DESCRIPTION_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
     "create_file": (
-        ("- file_path — relative paths are resolved from WORKSPACE_ROOT.\n", ""),
+        (
+            "- file_path — a file already on disk, e.g. one you wrote with run_python.\n"
+            "  Relative paths resolve from WORKSPACE_ROOT. Use it whenever the file\n"
+            "  is in your workspace, whatever its type or size.\n",
+            "",
+        ),
         (" (e.g. remote clients)", ""),
+        (" not in your workspace.", "."),
     ),
     "update_file": (
         (

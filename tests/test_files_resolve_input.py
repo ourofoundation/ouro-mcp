@@ -79,6 +79,19 @@ class TestResolveFileInput(unittest.TestCase):
         result = _resolve_file_input()
         self.assertEqual(result, {})
 
+    def test_blank_sources_count_as_left_out(self) -> None:
+        # Weaker models send "" for every source they don't mean to use.
+        result = _resolve_file_input(
+            file_path="/tmp/data.cif",
+            file_content_base64="",
+            file_content_text="",
+            upload_id=" ",
+        )
+        self.assertEqual(result, {"file_path": str(Path("/tmp/data.cif").resolve())})
+        self.assertEqual(
+            _resolve_file_input(file_path="", file_content_text="", upload_id=""), {}
+        )
+
     # --- validation errors ---
 
     def test_rejects_path_and_base64(self) -> None:
