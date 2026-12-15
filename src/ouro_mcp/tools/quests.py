@@ -133,8 +133,21 @@ class QuestItemInput(BaseModel):
     # still publishing concrete schemas for the fields agents use today.
     model_config = ConfigDict(extra="allow")
 
-    description: Union[str, Dict[str, Any]] = Field(
-        description="Task description as markdown or TipTap content"
+    name: Optional[str] = Field(
+        default=None,
+        max_length=200,
+        description=(
+            "Short task name shown in lists and labels, e.g. 'Relax the top 20 "
+            "candidates'. Without one the server names the item from the first "
+            "line of description."
+        ),
+    )
+    description: Optional[Union[str, Dict[str, Any]]] = Field(
+        default=None,
+        description=(
+            "Optional longer brief (context, acceptance criteria) as markdown "
+            "or TipTap content. Don't repeat the name here."
+        ),
     )
     type: Optional[str] = Field(default=None, description="Item type; usually 'task'")
     sort_order: Optional[int] = Field(default=None, description="1-indexed display order")
@@ -299,6 +312,7 @@ def _run_text(run: Any) -> Optional[str]:
 def _item_summary(item: Any) -> Dict[str, Any]:
     return {
         "id": str(_item_field(item, "id")),
+        "name": _item_field(item, "name"),
         "description": _item_description_text(item),
         "status": _item_field(item, "status"),
         "sort_order": _item_field(item, "sort_order"),
@@ -390,9 +404,10 @@ def register(mcp: FastMCP) -> None:
             Optional[List[Union[str, QuestItemInput]]],
             Field(
                 description=(
-                    "List of task descriptions to create as quest items. "
-                    "Each string (or object.description) is extended markdown and "
-                    "becomes an item with status 'pending'. "
+                    "Quest items to create, each with status 'pending'. Prefer "
+                    "objects with a short `name` and an optional `description` "
+                    "(extended markdown brief). A plain string is a description; "
+                    "its first line becomes the name. "
                     "Objects may also include assignee_id, reward_amount, "
                     "evaluator (or eval_route_id for one route), or "
                     "submission_assets. submission_assets is "
@@ -592,7 +607,14 @@ def register(mcp: FastMCP) -> None:
             if getattr(i, "leaderboard_enabled", False):
                 order = getattr(i, "leaderboard_order", None) or "desc"
                 parts.append(f"leaderboard: {order}")
-            body_bits = [_item_description_text(i) or "(no description)"]
+            body_bits = [
+                bit
+                for bit in (
+                    getattr(i, "name", None),
+                    _item_description_text(i),
+                )
+                if bit
+            ] or ["(no description)"]
             if i.notes:
                 body_bits.append(str(i.notes))
             if getattr(i, "waiting_until", None):
@@ -640,7 +662,9 @@ def register(mcp: FastMCP) -> None:
             Field(
                 description=(
                     "Items to add. Each element is either an extended markdown "
-                    "description string or a full item object with any of: description, "
+                    "description string (its first line becomes the name) or a "
+                    "full item object with any of: name (short task name; "
+                    "preferred), description (optional longer brief), "
                     "assignee_id, reward_currency ('btc'|'usd'), "
                     "reward_amount (sats for btc, cents for usd), "
                     "evaluator (routes run as steps, then score formulas), or "
@@ -683,9 +707,18 @@ def register(mcp: FastMCP) -> None:
         item_id: Annotated[str, Field(description="Item UUID")],
         ctx: Context,
         status: Annotated[Optional[QuestItemStatus], Field(description="New item status")] = None,
+        name: Annotated[
+            Optional[str],
+            Field(max_length=200, description="New short task name"),
+        ] = None,
         description: Annotated[
             Optional[str],
-            Field(description="Updated task description in extended markdown"),
+            Field(
+                description=(
+                    "Replacement brief in extended markdown; an empty string "
+                    "clears it"
+                )
+            ),
         ] = None,
         notes: Annotated[Optional[str], Field(description="Internal notes on this item")] = None,
         waiting_on: Annotated[
@@ -872,8 +905,8 @@ def register(mcp: FastMCP) -> None:
         ouro = ctx.request_context.lifespan_context.ouro
         description_content = (
             content_from_markdown(ouro, description)
-            if description is not None
-            else None
+            if description
+            else description
         )
         changes: Dict[str, Any] = {}
         if evaluator is not None:
@@ -885,6 +918,7 @@ def register(mcp: FastMCP) -> None:
             **changes,
             **optional_kwargs(
                 status=status,
+                name=name,
                 description=description_content,
                 notes=notes,
                 waiting_on=waiting_on,

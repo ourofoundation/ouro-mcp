@@ -101,12 +101,16 @@ sample or record identifiers, and enough provenance to connect inputs to outputs
 Quest items are the trackable work units. Each item should describe exactly what
 contributors submit and how it will be reviewed.
 
-Use a plain markdown string for simple unpaid tasks, or a full item object when
-reward / evaluation metadata matters. Do **not** JSON-stringify the whole item
-into the description string — pass an object (or a plain prose string) instead:
+Give each item a short `name` (a few words, shown in lists and pickers) and put
+the details in `description` (optional extended markdown: context, what to
+submit, how it is reviewed). Don't repeat the name in the description. A plain
+markdown string still works for a quick task; its first line becomes the name.
+Do **not** JSON-stringify the whole item into the description string — pass an
+object instead:
 
 ```json
 {{
+  "name": "Synthesis dataset",
   "description": "Submit a reusable dataset with raw files, metadata, units, sample IDs, and licensing notes.",
   "reward_currency": "btc",
   "reward_amount": 1000,

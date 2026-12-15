@@ -564,6 +564,32 @@ def test_create_quest_items_accepts_strings_and_dicts() -> None:
     assert result[1]["eval_pass_min"] == 0.7
 
 
+def test_create_quest_items_sends_name_without_description() -> None:
+    quests = _FakeQuests()
+    _quest_tools()["create_quest_items"](
+        "quest-1",
+        [
+            {"name": "Relax the candidates"},
+            {"name": "Score them", "description": "Use the **hull** scorer."},
+        ],
+        _ctx(quests),
+    )
+    sent = quests.calls[0]["items"]
+    assert sent[0] == {"name": "Relax the candidates"}
+    assert sent[1]["name"] == "Score them"
+    assert sent[1]["description"].text.startswith("Use the")
+
+
+def test_update_quest_item_renames_and_clears_brief() -> None:
+    quests = _FakeQuests()
+    _quest_tools()["update_quest_item"](
+        "quest-1", "item-1", _ctx(quests), name="New name", description=""
+    )
+    call = quests.calls[0]
+    assert call["name"] == "New name"
+    assert call["description"] == ""
+
+
 def test_create_quest_items_refuses_expected_asset_type() -> None:
     quests = _FakeQuests()
     result = _quest_tools()["create_quest_items"](
