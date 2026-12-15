@@ -211,8 +211,9 @@ def route_output_assets_summary(route: Any) -> dict[str, Any] | None:
                 optional=config.get("optional"),
                 # Delivered inside another output (a post) while that one is created
                 embedded_in=config.get("embedded_in"),
-                # What it is to the run's input: version / result / supporting / new
-                role=config.get("role"),
+                # What it is to the run's input: variant / result / supporting / new
+                # (a spec may still say "version", the older name for "variant")
+                role="variant" if config.get("role") == "version" else config.get("role"),
             )
 
     output_type = getv(route, "output_type")

@@ -484,7 +484,7 @@ def format_asset_summary(asset: Any) -> dict:
         summary["parent_id"] = str(parent_id)
 
     # Lineage: what this asset is to the one it came from (a relaxed CIF is a
-    # "version" of its input, phonons a "result"). Shown only when it has one.
+    # "variant" of its input, phonons a "result"). Shown only when it has one.
     source_id = getattr(asset, "source_id", None)
     if source_id:
         summary["lineage_role"] = getattr(asset, "lineage_role", None)

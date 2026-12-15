@@ -426,15 +426,20 @@ def test_route_output_assets_summary_keeps_role() -> None:
     route = SimpleNamespace(
         output_type="file",
         output_assets={
-            "file": {"asset_type": "file", "primary": True, "role": "version"},
+            "file": {"asset_type": "file", "primary": True, "role": "variant"},
             "trajectory": {"asset_type": "file", "role": "supporting"},
+            # a spec that still uses the older name
+            "relaxed": {"asset_type": "file", "role": "version"},
+            "log": {"asset_type": "file"},
         },
         output_file_extension=None,
     )
 
     summary = route_output_assets_summary(route)
-    assert summary["file"]["role"] == "version"
+    assert summary["file"]["role"] == "variant"
     assert summary["trajectory"]["role"] == "supporting"
+    assert summary["relaxed"]["role"] == "variant"
+    assert "role" not in summary["log"]
 
 
 def test_full_asset_lists_what_came_from_it() -> None:

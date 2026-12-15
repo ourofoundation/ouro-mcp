@@ -103,7 +103,7 @@ def register(mcp: FastMCP) -> None:
                     "plus a compact creation_action pointer (action_id/status/route_id), "
                     "connections, up to 20 per type (comment edges omitted — see comments preview / "
                     "list_comments; a post's own links and embeds are in its body), "
-                    "`derived`: the versions, results and supporting assets that came from it, "
+                    "`derived`: the variants, results and supporting assets that came from it, "
                     "tags, and a bounded comments/replies preview when present. "
                     "Both levels include `properties`: values Ouro computes (word_count, "
                     "column_statistics: column names in summary, per-column stats in full) "
@@ -697,7 +697,7 @@ def _compact_creation_action(created_by: Action) -> dict[str, Any]:
 # Connections of one type listed on a full read; get_asset_connections has the rest.
 CONNECTIONS_PREVIEW_LIMIT = 20
 
-# Versions, results and supporting assets listed on a full read; a family root
+# Variants, results and supporting assets listed on a full read; a family root
 # can hold hundreds (every relaxed CIF and phonon run on one structure).
 DERIVED_PREVIEW_LIMIT = 20
 
