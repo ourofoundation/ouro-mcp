@@ -536,7 +536,6 @@ def test_create_quest_items_accepts_strings_and_dicts() -> None:
             "eval_pass_min": 0.7,
             "eval_pass_max": 1.0,
             "eval_input_key": "submission",
-            "expected_asset_type": "dataset",
         },
     ]
     result = json.loads(
@@ -563,7 +562,17 @@ def test_create_quest_items_accepts_strings_and_dicts() -> None:
     assert result[1]["eval_route_id"] == "route-1"
     assert result[1]["eval_categories_path"] == "$.eval.categories"
     assert result[1]["eval_pass_min"] == 0.7
-    assert result[1]["expected_asset_type"] == "dataset"
+
+
+def test_create_quest_items_refuses_expected_asset_type() -> None:
+    quests = _FakeQuests()
+    result = _quest_tools()["create_quest_items"](
+        "quest-1",
+        [{"description": "A dataset", "expected_asset_type": "dataset"}],
+        _ctx(quests),
+    )
+    assert "submission_assets" in result
+    assert quests.calls == []
 
 
 def test_create_quest_items_summary_exposes_submission_shape() -> None:

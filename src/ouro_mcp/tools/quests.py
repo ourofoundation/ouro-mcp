@@ -139,9 +139,6 @@ class QuestItemInput(BaseModel):
     type: Optional[str] = Field(default=None, description="Item type; usually 'task'")
     sort_order: Optional[int] = Field(default=None, description="1-indexed display order")
     assignee_id: Optional[str] = Field(default=None, description="Assigned user UUID")
-    expected_asset_type: Optional[AssetType] = Field(
-        default=None, description="Primary expected asset type"
-    )
     reward_xp: Optional[int] = Field(default=None, ge=0)
     reward_currency: Optional[Literal["btc", "usd"]] = None
     reward_amount: Optional[int] = Field(default=None, ge=0)
@@ -358,6 +355,12 @@ def _normalize_create_items(
             if isinstance(item, QuestItemInput)
             else dict(item)
         )
+        if row.get("expected_asset_type") is not None:
+            # The server derives it from submission_assets and ignores it here
+            raise ValueError(
+                "expected_asset_type is not an input. Say what entries submit with "
+                'submission_assets, e.g. {"dataset": {"asset_type": "dataset"}}.'
+            )
         description = row.get("description")
         if isinstance(description, str):
             row["description"] = content_from_markdown(ouro, description)
@@ -638,8 +641,7 @@ def register(mcp: FastMCP) -> None:
                 description=(
                     "Items to add. Each element is either an extended markdown "
                     "description string or a full item object with any of: description, "
-                    "assignee_id, "
-                    "expected_asset_type, reward_currency ('btc'|'usd'), "
+                    "assignee_id, reward_currency ('btc'|'usd'), "
                     "reward_amount (sats for btc, cents for usd), "
                     "evaluator (routes run as steps, then score formulas), or "
                     "its one-route short form eval_route_id, eval_score_path, "

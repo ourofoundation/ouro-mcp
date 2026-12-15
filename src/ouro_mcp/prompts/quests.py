@@ -108,7 +108,6 @@ into the description string — pass an object (or a plain prose string) instead
 ```json
 {{
   "description": "Submit a reusable dataset with raw files, metadata, units, sample IDs, and licensing notes.",
-  "expected_asset_type": "dataset",
   "reward_currency": "btc",
   "reward_amount": 1000,
   "submission_assets": {{"dataset": {{"asset_type": "dataset", "required": true}}}}
