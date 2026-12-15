@@ -92,3 +92,36 @@ def test_quest_item_description_summarizes_embeds() -> None:
     # Parsed items and the raw dicts some write responses return.
     assert SUMMARY in _item_description_text(QuestItem.model_validate(raw))
     assert SUMMARY in _item_description_text(raw)
+
+
+def test_quest_detail_lists_item_names() -> None:
+    from ouro.models import Quest
+
+    now = datetime.now(UTC).isoformat()
+    quest = Quest.model_validate(
+        {
+            "id": _id("quest"),
+            "user_id": _id("mmoderwell"),
+            "org_id": _id("org"),
+            "team_id": _id("team"),
+            "name": "Build a rig",
+            "asset_type": "quest",
+            "visibility": "public",
+            "created_at": now,
+            "last_updated": now,
+            "items": [
+                {
+                    "id": _id("item"),
+                    "quest_id": _id("quest"),
+                    "name": "Bring up the electronics",
+                    "description": {"json": None, "text": "Wire the ESP32 and read all channels."},
+                    "status": "pending",
+                }
+            ],
+        }
+    )
+
+    detail = assets_module._format_asset_detail(quest, ouro=SimpleNamespace(comments=SimpleNamespace(list_by_parent=lambda _id: [])))
+
+    assert detail["items"][0]["name"] == "Bring up the electronics"
+    assert detail["items"][0]["description"] == "Wire the ESP32 and read all channels."

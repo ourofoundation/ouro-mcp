@@ -955,6 +955,7 @@ def _format_asset_detail(asset: Any, ouro: Any) -> dict:
             base["items"] = [
                 {
                     "id": str(i.id),
+                    "name": i.name,
                     "description": description_to_markdown(i.description) or "",
                     "status": i.status,
                     **({"notes": i.notes} if i.notes else {}),
