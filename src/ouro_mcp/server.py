@@ -136,7 +136,8 @@ redistribution before publishing third-party work.
   ```
   displayConfig is optional: visualizationId picks a saved dataset view, actionId shows a route
   run receipt, questItemId (viewMode "preview") shows one quest item. Prefer viewMode "preview" for files and datasets. Route-action tools return
-  ready-made `link_markdown` / `embed_markdown` to paste.
+  ready-made `link_markdown` / `embed_markdown` to paste. An embed read back carries
+  "version", the version embedded: keep it when rewriting a post, or drop it to show the latest.
 - LaTeX: \\(inline\\) and \\[display\\].
 - Callout: a blockquote whose first line is `> [!NOTE]` (or TIP, IMPORTANT, WARNING, CAUTION)
   renders as a labelled box. Use one to say what a post is, e.g. that it is AI-generated.
