@@ -790,7 +790,7 @@ wheels = [
 
 [[package]]
 name = "ouro-mcp"
-version = "0.39.1"
+version = "0.40.0"
 source = { editable = "." }
 dependencies = [
     { name = "mcp" },
@@ -804,7 +804,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "mcp", specifier = ">=2.0.0" },
-    { name = "ouro-py", specifier = ">=2.31.1" },
+    { name = "ouro-py", specifier = ">=2.32.0" },
     { name = "pandas" },
     { name = "pyarrow" },
     { name = "python-dotenv" },
@@ -812,7 +812,7 @@ requires-dist = [
 
 [[package]]
 name = "ouro-py"
-version = "2.31.1"
+version = "2.32.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
@@ -825,9 +825,9 @@ dependencies = [
     { name = "python-dotenv" },
     { name = "python-socketio", extra = ["client"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/35/81/94d900f275a452ac55a0c3b927dff8de7c2414209ae76010a80869ffb383/ouro_py-2.31.1.tar.gz", hash = "sha256:51a495d65fdf93257c67b2fda9c3c853b27dad3135fe7ea08401fb27cb323cd6", size = 122176, upload-time = "2026-12-16T03:12:38.869Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9e/46/585eac937776cebcce61b41fa055419fa435f1501736c160a6681324c608/ouro_py-2.32.0.tar.gz", hash = "sha256:b073c686b2c2f32d618e4adb6de698b2efff0d744a520d74920c2ccc5ff7e654", size = 122314, upload-time = "2026-12-17T18:02:25.603Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e6/9e/d944b553c2effbf52839165145303b14e6d5cfa2dae91344367dd49fb74e/ouro_py-2.31.1-py3-none-any.whl", hash = "sha256:bdb50a67d2c4d38e188cb86902e04e8be98922ec48bba7dd2305a3b7327658c5", size = 149103, upload-time = "2026-12-16T03:12:37.464Z" },
+    { url = "https://files.pythonhosted.org/packages/2d/10/26b45735e48dcc7fd21e46d115c6292fa816cca7cb487c2253911ebf0e83/ouro_py-2.32.0-py3-none-any.whl", hash = "sha256:58a4869780278fb57957a23636884b90eb5ad4c01bcfa0db6e85e77103efbe07", size = 149232, upload-time = "2026-12-17T18:02:24.142Z" },
 ]
 
 [[package]]

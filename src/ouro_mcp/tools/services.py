@@ -429,6 +429,9 @@ def _format_action_result(
     elif include_response:
         result["data"] = _serialize_result(action.response)
 
+    for key in ("route_revision", "freshness"):
+        if getattr(action, key, None):
+            result[key] = str(getattr(action, key))
     # Surface inputs and outputs exclusively as the modern plural
     # `input_assets` / `output_assets` lists. Legacy actions with only the
     # singular `input_asset` / `output_asset` FK columns get synthesized
@@ -481,6 +484,7 @@ def _compact_asset(asset: Any, *, location: bool = False) -> Optional[dict[str, 
         "id": str(asset.get("id", "")),
         "name": asset.get("name"),
         "asset_type": asset.get("asset_type"),
+        "version": asset.get("version"),
     }
     if location:
         result.update(
@@ -520,7 +524,7 @@ def _compact_action_assets(rows: Any) -> Optional[list[dict[str, Any]]]:
     `output_assets` lists on the Action with the per-row shape::
 
         {"name": str, "is_primary": bool, "asset_id": uuid,
-         "asset_type": str, "asset": {full asset record}}
+         "asset_type": str, "asset_version": int | None, "asset": {full asset record}}
 
     For the agent we only need the logical slot `name`, the optional
     `is_primary` marker, and a compact view of the resolved asset with
@@ -540,6 +544,11 @@ def _compact_action_assets(rows: Any) -> Optional[list[dict[str, Any]]]:
         name = row.get("name")
         if name:
             entry["name"] = name
+        # The run's stamp can differ from the nested asset's live version.
+        if row.get("asset_version") is not None:
+            entry["asset_version"] = row["asset_version"]
+        if row.get("freshness"):
+            entry["freshness"] = row["freshness"]
         # Only emit `is_primary` when True — the default (False) is implicit
         # and would just be noise on the many non-primary entries.
         if row.get("is_primary"):
@@ -548,7 +557,7 @@ def _compact_action_assets(rows: Any) -> Optional[list[dict[str, Any]]]:
         # columns when the join wasn't selected so the agent still gets
         # `{id, asset_type}` to follow up on.
         asset = _compact_asset(row.get("asset"), location=True)
-        if asset is None:
+        if asset is None and row.get("asset_id"):
             asset = _compact_asset(
                 {
                     "id": row.get("asset_id"),
@@ -557,6 +566,8 @@ def _compact_action_assets(rows: Any) -> Optional[list[dict[str, Any]]]:
             )
         if asset:
             entry["asset"] = asset
+        elif row.get("asset_type") and row.get("freshness") == "unavailable":
+            entry["asset_type"] = row["asset_type"]
         if entry:
             out.append(entry)
     return out or None
@@ -610,6 +621,9 @@ def format_action_summary(
         "last_updated": action.get("last_updated"),
     }
 
+    for key in ("route_revision", "freshness"):
+        if action.get(key):
+            result[key] = str(action[key])
     route = _compact_asset(action.get("route"))
     if route:
         result["route"] = route

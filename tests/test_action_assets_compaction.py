@@ -59,6 +59,21 @@ def _load_services_module():
 
 
 class TestCompactActionAssets(unittest.TestCase):
+    def test_unavailable_slots_have_no_asset_link(self):
+        slot = {"name": "source", "asset_type": "file", "asset_version": 2, "freshness": "unavailable"}
+        self.assertEqual(self.services._compact_action_assets([{**slot, "asset_id": None}]), [slot])
+
+    def test_revision_survives_compaction(self):
+        rows = self.services._compact_action_assets([
+            {"name": "sample", "asset_version": 3, "asset": {"id": "a", "version": 4}},
+            {"name": "other", "asset_version": 2, "asset_id": "b", "asset_type": "post"},
+            {"name": "legacy", "asset": {"id": "c", "version": 7}},
+        ])
+        self.assertEqual(rows[0]["asset_version"], 3)
+        self.assertEqual(rows[0]["asset"]["version"], 4)
+        self.assertEqual(rows[1]["asset_version"], 2)
+        self.assertNotIn("asset_version", rows[2])
+
     @classmethod
     def setUpClass(cls) -> None:
         cls.services = _load_services_module()
