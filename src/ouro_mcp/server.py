@@ -23,6 +23,7 @@ from ouro_mcp.constants import (
     OURO_MCP_OAUTH_SCOPE,
 )
 from ouro_mcp.hosted import apply_hosted_tool_surface
+from ouro_mcp.delegation import manage_search_grant
 from ouro_mcp.http_auth import (
     ApiKeyHeaderShim,
     ApiKeyMiddleware,
@@ -173,6 +174,8 @@ mcp = FastMCP(
 
 from starlette.requests import Request  # noqa: E402
 from starlette.responses import JSONResponse  # noqa: E402
+
+mcp.custom_route("/delegations/search", methods=["POST", "DELETE"])(manage_search_grant)
 
 
 @mcp.custom_route("/health", methods=["GET"])

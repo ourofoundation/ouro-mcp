@@ -4,8 +4,8 @@ stdio keeps one process-wide client built from ``OURO_API_KEY``. The public
 HTTP server must not do that: every connected user sends their own credential,
 and tool calls run as that user.
 
-A credential is either an Ouro access token (a Supabase JWT, which is what the
-OAuth flow issues) or a personal access token. Both arrive as
+A credential is an Ouro access token, a personal access token or a short-lived
+grant limited to individual Search tools. They arrive as
 ``Authorization: Bearer``; ``X-Api-Key`` is still accepted for PATs.
 """
 
@@ -30,7 +30,7 @@ from mcp_types import INVALID_REQUEST
 from ouro import AuthenticationError, Ouro, PermissionDeniedError
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from ouro_mcp import __version__
+from ouro_mcp import __version__, delegation
 from ouro_mcp.constants import ENV_OURO_API_KEY, ENV_OURO_BASE_URL, OURO_MCP_OAUTH_SCOPE
 
 log = logging.getLogger("ouro_mcp.http_auth")
@@ -144,6 +144,14 @@ class OuroTokenVerifier:
     """
 
     async def verify_token(self, token: str) -> AccessToken | None:
+        if token.startswith(delegation.PREFIX):
+            grant = delegation.resolve(token)
+            if not grant:
+                return None
+            return AccessToken(
+                token=token, client_id="ouro-delegated-search", subject=grant.subject,
+                expires_at=grant.expires, scopes=[OURO_MCP_OAUTH_SCOPE],
+            )
         claims = jwt_claims(token)
         exp = _int_claim(claims, "exp")
         if exp is not None and exp <= time.time():
@@ -203,9 +211,19 @@ class ApiKeyMiddleware:
                 ),
             )
 
-        token = _api_key.set(key)
-        pin_token = _pin.set(extract_pin(headers))
+        grant = None
+        if key.startswith(delegation.PREFIX):
+            grant = delegation.resolve(key)
+            if not grant:
+                raise MCPError(code=INVALID_REQUEST, message="Inactive turn")
+        token = _api_key.set(grant.credential if grant else key)
+        pin_token = _pin.set((grant.org, "") if grant else extract_pin(headers))
         try:
+            if grant:
+                result = await delegation.dispatch(grant, ctx, call_next)
+                if delegation.resolve(key) is not grant:
+                    raise MCPError(code=INVALID_REQUEST, message="Inactive turn")
+                return result
             return await call_next(ctx)
         finally:
             _pin.reset(pin_token)
