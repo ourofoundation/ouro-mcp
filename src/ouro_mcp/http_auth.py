@@ -31,7 +31,12 @@ from ouro import AuthenticationError, Ouro, PermissionDeniedError
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from ouro_mcp import __version__, delegation
-from ouro_mcp.constants import ENV_OURO_API_KEY, ENV_OURO_BASE_URL, OURO_MCP_OAUTH_SCOPE
+from ouro_mcp.constants import (
+    ENV_OURO_API_KEY,
+    ENV_OURO_BASE_URL,
+    GLOBAL_ORG_ID,
+    OURO_MCP_OAUTH_SCOPE,
+)
 
 log = logging.getLogger("ouro_mcp.http_auth")
 
@@ -275,6 +280,9 @@ def client_for_credential(credential: str, organization: str = "", team: str = "
     if base_url:
         kwargs["base_url"] = base_url
     client = Ouro(**kwargs)
+    # The SDK pins itself for a bound API key, but can't tell for an OAuth app
+    if claims is not None and not organization and (bound := _bound_organization(client)):
+        client.use_organization(bound)
 
     valid_until = now + _VERIFY_TTL_SECONDS
     exp = _int_claim(claims, "exp")
@@ -287,6 +295,13 @@ def client_for_credential(credential: str, organization: str = "", team: str = "
         while len(_clients) > _MAX_CLIENTS:
             _clients.popitem(last=False)
     return client
+
+
+def _bound_organization(client: Ouro) -> str | None:
+    """The organization the user limited this app to on the consent page, if any."""
+    context = (getattr(client.user, "app_metadata", None) or {}).get("organization") or {}
+    org_id = context.get("org_id")
+    return org_id if context.get("bound") and org_id != GLOBAL_ORG_ID else None
 
 
 def _int_claim(claims: dict | None, name: str) -> int | None:

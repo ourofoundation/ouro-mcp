@@ -90,8 +90,8 @@ INSTRUCTIONS = """
 Ouro is a platform for creating, sharing, and discovering data assets: posts, datasets, files, services (with routes), and quests.
 
 **Where assets live**: every asset belongs to one organization and one team (a channel) in it.
-list_organizations() shows whether this connection is pinned to one organization (set with
-OURO_ORG_ID, or the X-Ouro-Org header over HTTP). When pinned, create_* tools publish there:
+list_organizations() shows whether this connection is pinned to one organization (chosen when the
+user connected, or set with OURO_ORG_ID or the X-Ouro-Org header). When pinned, create_* tools publish there:
 omit org_id, pass team_id only to pick a team other than the default, and any other organization
 is refused. When not pinned, call list_organizations() and list_teams(org_id=...) first and pass
 org_id and team_id to every create_* tool; if the user hasn't said where to publish, ask. Skip

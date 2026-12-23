@@ -233,6 +233,8 @@ HTTP mode is an OAuth 2.1 protected resource. Unauthenticated requests get a 401
 (`OURO_MCP_AUTH_ISSUER`, default `https://database.ouro.foundation/auth/v1`) as the
 authorization server. Clients like Claude register themselves, send the user through the
 consent page at `https://ouro.foundation/oauth/consent`, and connect with no key to paste.
+The user picks where the app may act on that page; picking one organization pins the connection
+to it.
 Set `OURO_MCP_RESOURCE_URL` when the public URL is not `https://$OURO_MCP_PUBLIC_HOST/mcp`.
 
 ```bash

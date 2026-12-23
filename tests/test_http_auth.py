@@ -130,6 +130,26 @@ class TestClientForCredential(unittest.TestCase):
         self.assertEqual(ouro.call_count, 2)
 
 
+    def _oauth_client(self, organization: dict) -> MagicMock:
+        client = MagicMock()
+        client.user = SimpleNamespace(id="u1", app_metadata={"organization": organization})
+        token = _jwt({"sub": "u1", "exp": int(time.time()) + 600, "client_id": "claude"})
+        with patch.object(http_auth, "Ouro", return_value=client):
+            client_for_credential(token)
+        return client
+
+    def test_app_limited_to_an_organization_is_pinned_to_it(self) -> None:
+        client = self._oauth_client({"org_id": "org-a", "bound": "app"})
+        client.use_organization.assert_called_once_with("org-a")
+
+    def test_unlimited_and_personal_apps_are_not_pinned(self) -> None:
+        for organization in (
+            {"org_id": "org-a"},
+            {"org_id": http_auth.GLOBAL_ORG_ID, "bound": "app"},
+        ):
+            http_auth._clients.clear()
+            self._oauth_client(organization).use_organization.assert_not_called()
+
     def test_pinned_clients_are_cached_per_organization(self) -> None:
         with patch.object(http_auth, "Ouro", return_value=MagicMock()) as ouro:
             client_for_credential("pat_1")
